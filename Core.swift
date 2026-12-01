@@ -633,6 +633,21 @@ final class BreathSession: ObservableObject {
     /// picture needs is read from the clock each frame.
     @Published private(set) var settled = false
     private var pauseToken = 0
+    private var sleepObserver: NSObjectProtocol?
+
+    init() {
+        // The picture's clock runs on wall time and the sound's on samples
+        // rendered. Sleep stops the audio but not the wall clock, so they would
+        // wake up out of step. Pausing first keeps them together, and a breathing
+        // session shouldn't silently carry on across a closed lid anyway.
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            if self.isRunning { self.toggle() }
+            Soundscape.shared.suspend()
+        }
+    }
 
     func toggle() {
         let now = Date()
@@ -680,7 +695,7 @@ struct ContentView: View {
         .preferredColorScheme(.light)
         .onAppear {
             Soundscape.shared.setMuted(isMuted)
-            Soundscape.shared.begin()
+            Soundscape.shared.begin(clock: session.clock)
         }
         .onDisappear { Soundscape.shared.stop() }
     }

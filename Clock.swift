@@ -63,6 +63,8 @@ final class BreathClock {
     private var born: Date?
 
     var rate: Double { glide.r }
+    /// The glide as it stands, for lining the sound back up with the picture.
+    var glideState: Glide { glide }
 
     @discardableResult
     func advance(to now: Date) -> Double {

@@ -5,12 +5,13 @@ cd "$(dirname "$0")"
 APP="build/Breathe.app"
 DMGSTAGE="build/dmg"
 DMG="build/Breathe.dmg"
-VERSION="1.1"
+VERSION="1.2"
 MIN_MACOS="14.0"
 SOURCES=(App.swift Core.swift Clock.swift Sound.swift)
 
 echo "==> Cleaning"
 rm -rf "$APP" "$DMGSTAGE" "$DMG" build/Breathe.iconset build/icon.png build/AppIcon.icns
+mkdir -p build
 
 # Without an explicit target, swiftc builds for the host's own macOS version
 # and architecture — a binary that refuses to open on anything older or Intel.

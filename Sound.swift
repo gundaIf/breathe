@@ -24,6 +24,15 @@ final class AudioState: @unchecked Sendable {
     var lp: Double = 0
     var rng: UInt64 = 0x9E3779B97F4A7C15
 
+    /// Matches the breath clock. Only called while the engine is stopped, so
+    /// the render thread is not reading any of this.
+    func sync(to clock: BreathClock, cycle: Double) {
+        tb = clock.elapsed
+        glide = clock.glideState
+        // A turn crossed while stopped shouldn't strike late on restart.
+        lastPhaseIdx = tb.truncatingRemainder(dividingBy: cycle) < cycle / 2 ? 0 : 1
+    }
+
     func reset() {
         n = 0; tb = 0; glide = Glide(0)
         fadeN = 0; lastPhaseIdx = -1; strikeT = -1000; lp = 0
@@ -116,6 +125,11 @@ final class Soundscape {
     private let state = AudioState()
     private var sampleRate: Double = 44100
     private var configured = false
+    /// The picture's clock. The sound follows its own sample-by-sample copy of
+    /// the breath, and whenever the engine has been stopped (a settled pause,
+    /// sleep, a change of output device) it is lined back up with this.
+    private weak var clock: BreathClock?
+    private var configObserver: NSObjectProtocol?
 
     private let cycle: Double = 12
     private let f0: Double = 98        // G2 — the root of the whole bed
@@ -155,10 +169,28 @@ final class Soundscape {
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: fmt)
         configured = true
+
+        // Plugging in headphones, switching to AirPods or changing the output
+        // device stops the engine. Without this the sound goes silent until
+        // the next pause and resume.
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.state.targetRate > 0, !self.engine.isRunning else { return }
+            self.clock?.advance(to: Date())
+            self.restart()
+        }
+    }
+
+    private func restart() {
+        if let clock { state.sync(to: clock, cycle: cycle) }
+        engine.prepare()
+        try? engine.start()
     }
 
     /// Starts the bed from rest. Like the visuals, it eases into motion.
-    func begin() {
+    func begin(clock: BreathClock) {
+        self.clock = clock
         configure()
         guard configured else { return }
         state.targetRate = 1
@@ -171,8 +203,8 @@ final class Soundscape {
     /// through the glide so the sound can settle rather than cut off.
     func setRunning(_ running: Bool) {
         guard configured else { return }
-        if running && !engine.isRunning { try? engine.start() }
         state.targetRate = running ? 1 : 0
+        if running && !engine.isRunning { restart() }
     }
 
     /// Once a pause has fully settled there is nothing left to hear, so stop
