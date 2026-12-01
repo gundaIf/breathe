@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 APP="build/Breathe.app"
 DMGSTAGE="build/dmg"
 DMG="build/Breathe.dmg"
-VERSION="1.1"
+VERSION="1.2"
 MIN_MACOS="14.0"
 SOURCES=(App.swift Core.swift Clock.swift Sound.swift)
 
