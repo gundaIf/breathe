@@ -11,6 +11,7 @@ SOURCES=(App.swift Core.swift Clock.swift Sound.swift)
 
 echo "==> Cleaning"
 rm -rf "$APP" "$DMGSTAGE" "$DMG" build/Breathe.iconset build/icon.png build/AppIcon.icns
+mkdir -p build
 
 # Without an explicit target, swiftc builds for the host's own macOS version
 # and architecture — a binary that refuses to open on anything older or Intel.
